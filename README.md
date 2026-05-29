@@ -235,5 +235,4 @@ MIT License
 ---
 
 # Author
-
-Built by the DCT team.
+Yusuf
