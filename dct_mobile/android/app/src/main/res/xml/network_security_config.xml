@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Network Security Config for DCT Agent.
+    - Production: only HTTPS allowed.
+    - Debug: allows cleartext to localhost/10.0.2.2 for emulator testing,
+      and to any host via debug-overrides for physical device LAN testing.
+-->
+<network-security-config>
+    <!-- Allow cleartext for local development (emulator + physical device on LAN) -->
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">10.0.2.2</domain>       <!-- Android emulator → host -->
+        <domain includeSubdomains="false">localhost</domain>
+        <domain includeSubdomains="true">192.168.1</domain>       <!-- Common LAN subnet -->
+        <domain includeSubdomains="true">192.168.0</domain>       <!-- Common LAN subnet -->
+        <domain includeSubdomains="true">10.0.0</domain>          <!-- Common LAN subnet -->
+    </domain-config>
+
+    <!-- Debug builds: allow HTTP to any host (physical device on LAN) -->
+    <debug-overrides>
+        <cleartextTrafficPermitted>true</cleartextTrafficPermitted>
+    </debug-overrides>
+
+    <!-- Release: HTTPS only -->
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

@@ -1,0 +1,13 @@
+# ─────────────────────────────────────────────────────────────
+# local.properties — DO NOT commit this file to version control
+# Copy to local.properties and fill in your Flutter SDK path
+# ─────────────────────────────────────────────────────────────
+
+# Path to your Flutter SDK installation
+# Windows example:
+sdk.dir=C\:\\Users\\YourName\\AppData\\Local\\Android\\Sdk
+flutter.sdk=C\:\\flutter
+
+# Linux/Mac example:
+# sdk.dir=/home/username/Android/Sdk
+# flutter.sdk=/home/username/flutter

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- App primary color -->
+    <color name="primary">#1E88E5</color>
+    <color name="primary_dark">#1565C0</color>
+    <color name="accent">#FFC107</color>
+
+    <!-- Notification icon color -->
+    <color name="notification_color">#1E88E5</color>
+
+    <!-- Launch screen background -->
+    <color name="launch_background">#FFFFFF</color>
+    <color name="ic_launcher_background">#1E88E5</color>
+</resources>

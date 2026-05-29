@@ -1,0 +1,50 @@
+# Core Django
+Django==4.2.16
+djangorestframework==3.15.2
+django-cors-headers==4.4.0
+
+# Database
+psycopg2-binary==2.9.9
+dj-database-url==2.2.0
+
+# Cache / Broker
+redis==5.0.8
+django-redis==5.4.0
+celery==5.4.0
+django-celery-beat==2.7.0
+
+# Django Channels (WebSocket)
+channels==4.1.0
+channels-redis==4.2.0
+daphne==4.1.2
+
+# Authentication
+djangorestframework-simplejwt==5.3.1
+argon2-cffi==23.1.0
+
+# Rate limiting
+django-ratelimit==4.1.0
+
+# Storage / Export
+boto3==1.35.0
+pandas==2.2.2
+openpyxl==3.1.5
+
+# AI / Notifications
+firebase-admin==6.5.0
+
+# Static files (admin CSS/JS when not using runserver)
+whitenoise==6.7.0
+
+# Utilities
+python-decouple==3.8
+Pillow==10.4.0
+requests==2.32.3
+
+# Testing
+pytest==8.3.2
+pytest-django==4.9.0
+pytest-asyncio==0.24.0
+hypothesis==6.112.1
+factory-boy==3.3.1
+faker==28.0.0

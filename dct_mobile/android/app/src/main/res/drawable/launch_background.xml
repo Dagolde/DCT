@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Launch screen — solid brand blue background.
+     A plain color avoids the MIUI/Xiaomi bitmap-in-layer-list crash
+     (XmlPullParserException: <bitmap> requires a valid 'src' attribute). -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/ic_launcher_background" />
+</layer-list>
