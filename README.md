@@ -302,3 +302,5 @@ Update `lib/services/api_service.dart` `baseUrl` to your production domain befor
 | Web Dashboard | Next.js 14, TypeScript, Tailwind CSS |
 | Mobile App | Flutter 3, Drift (SQLite) |
 | Password Hashing | Argon2 |
+#   D C T  
+ 
