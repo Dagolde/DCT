@@ -14,6 +14,8 @@ os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings.development")
 
 app = Celery("dct")
 app.config_from_object("django.conf:settings", namespace="CELERY")
+# Explicitly include common.tasks so generate_ai_report and other shared tasks are registered
+app.autodiscover_tasks(["common"])
 app.autodiscover_tasks()
 
 

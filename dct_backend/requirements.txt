@@ -36,6 +36,9 @@ firebase-admin==6.5.0
 # Static files (admin CSS/JS when not using runserver)
 whitenoise==6.7.0
 
+# Django admin theme
+django-jazzmin==3.0.1
+
 # Utilities
 python-decouple==3.8
 Pillow==10.4.0

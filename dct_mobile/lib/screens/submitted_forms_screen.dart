@@ -127,6 +127,35 @@ class SubmissionDetailScreen extends StatefulWidget {
 
 class _SubmissionDetailScreenState extends State<SubmissionDetailScreen> {
   bool _checkingForm = false;
+  /// Field id → label map loaded from the cached form schema.
+  Map<String, String> _fieldLabels = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _loadFieldLabels();
+  }
+
+  Future<void> _loadFieldLabels() async {
+    try {
+      final db = AppDatabase();
+      final cached = await (db.select(db.cachedForms)
+            ..where((f) => f.id.equals(widget.submission.formId)))
+          .getSingleOrNull();
+      if (cached == null) return;
+      final schema = jsonDecode(cached.schema) as Map<String, dynamic>;
+      final fields = List<Map<String, dynamic>>.from(schema['fields'] ?? []);
+      final labels = <String, String>{};
+      for (final f in fields) {
+        final id = f['id'] as String? ?? '';
+        final label = (f['label'] as String? ?? '').trim();
+        if (id.isNotEmpty) {
+          labels[id] = label.isNotEmpty ? label : id;
+        }
+      }
+      if (mounted) setState(() => _fieldLabels = labels);
+    } catch (_) {}
+  }
 
   Future<void> _openEdit(BuildContext context) async {
     setState(() => _checkingForm = true);
@@ -243,14 +272,16 @@ class _SubmissionDetailScreenState extends State<SubmissionDetailScreen> {
 
           const SizedBox(height: 16),
 
-          // Field values
-          ...data.entries.map((e) => Padding(
+          // Field values — look up the human-readable label from the cached schema.
+          ...data.entries.map((e) {
+            final label = _fieldLabels[e.key] ?? e.key;
+            return Padding(
                 padding: const EdgeInsets.only(bottom: 12),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      e.key,
+                      label,
                       style: const TextStyle(fontSize: 12, color: Colors.grey),
                     ),
                     const SizedBox(height: 4),
@@ -280,7 +311,8 @@ class _SubmissionDetailScreenState extends State<SubmissionDetailScreen> {
                     const Divider(),
                   ],
                 ),
-              )),
+            );
+          }),
 
           // Edit & Resubmit button — only for rejected submissions
           if (isRejected) ...[

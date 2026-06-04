@@ -30,10 +30,10 @@ class ApiService {
     if (_envBaseUrl.isNotEmpty) return _normalizeBaseUrl(_envBaseUrl);
     if (kIsWeb) return 'http://localhost:8000/api';
     try {
-      if (Platform.isAndroid) return 'http://10.0.2.2:8000/api';
-      if (Platform.isIOS) return 'http://127.0.0.1:8000/api';
+      if (Platform.isAndroid) return 'https://dcts.nodestech.cloud/api';
+      if (Platform.isIOS) return 'https://dcts.nodestech.cloud/api';
     } catch (_) {}
-    return 'http://localhost:8000/api';
+    return 'https://dcts.nodestech.cloud/api';
   }
 
   static String _normalizeBaseUrl(String url) {

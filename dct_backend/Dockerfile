@@ -16,8 +16,10 @@ RUN pip install --no-cache-dir -r requirements.txt \
 # Copy project
 COPY . .
 
-# Create non-root user
-RUN useradd -m appuser && chown -R appuser:appuser /app
+# Create directories and set permissions before switching to non-root user
+RUN mkdir -p /app/staticfiles /app/media /tmp/django_logs \
+    && useradd -m appuser \
+    && chown -R appuser:appuser /app /app/staticfiles /app/media /tmp/django_logs
 USER appuser
 
 EXPOSE 8000

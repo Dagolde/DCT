@@ -2,7 +2,7 @@
 import { useEffect, useState, useRef } from "react";
 import api from "@/lib/api";
 
-interface ExportJob { id: string; format: string; status: string; file_url: string; row_count: number; created_at: string; }
+interface ExportJob { id: string; format: string; status: string; file_url: string; row_count: number; error_message?: string; created_at: string; }
 
 export default function DataManagementPage() {
   const [exports, setExports] = useState<ExportJob[]>([]);
@@ -17,6 +17,16 @@ export default function DataManagementPage() {
   const requestExport = async () => {
     await api.post("/admin/exports/request/", exportForm);
     load();
+    // Poll every 3s until no exports are pending/processing (max 30s)
+    let attempts = 0;
+    const poll = setInterval(async () => {
+      attempts++;
+      const r = await api.get("/admin/exports/");
+      const jobs: ExportJob[] = r.data.results || r.data;
+      setExports(jobs);
+      const stillRunning = jobs.some((j) => j.status === "pending" || j.status === "processing");
+      if (!stillRunning || attempts >= 10) clearInterval(poll);
+    }, 3000);
   };
 
   const handleImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -77,11 +87,25 @@ export default function DataManagementPage() {
             {exports.map((e) => (
               <tr key={e.id} className="hover:bg-gray-50">
                 <td className="px-4 py-3 uppercase font-medium">{e.format}</td>
-                <td className="px-4 py-3">{statusBadge(e.status)}</td>
+                <td className="px-4 py-3">
+                  {statusBadge(e.status)}
+                  {e.status === "failed" && e.error_message && (
+                    <p className="text-xs text-red-600 mt-1 max-w-xs break-words">{e.error_message}</p>
+                  )}
+                </td>
                 <td className="px-4 py-3">{e.row_count}</td>
                 <td className="px-4 py-3 text-gray-500">{new Date(e.created_at).toLocaleDateString()}</td>
                 <td className="px-4 py-3">
-                  {e.status === "ready" && e.file_url && <a href={e.file_url} target="_blank" rel="noreferrer" className="text-blue-600 hover:underline text-xs">Download</a>}
+                  {e.status === "ready" && e.file_url && (
+                    <a
+                      href={e.file_url.startsWith("http") ? e.file_url : `https://dcts.nodestech.cloud${e.file_url}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-blue-600 hover:underline text-xs"
+                    >
+                      Download
+                    </a>
+                  )}
                 </td>
               </tr>
             ))}

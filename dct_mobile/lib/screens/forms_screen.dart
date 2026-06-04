@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:uuid/uuid.dart';
+import 'package:drift/drift.dart' show OrderingTerm;
 import '../services/api_service.dart';
 import '../services/sync_service.dart';
 import '../services/location_service.dart';
@@ -19,7 +20,9 @@ class FormsScreen extends StatefulWidget {
 
 class _FormsScreenState extends State<FormsScreen> {
   final _api = ApiService();
+  final _db = AppDatabase();
   List<Map<String, dynamic>> _forms = [];
+  List<LocalSubmission> _drafts = [];
   bool _loading = true;
   String _error = '';
 
@@ -27,6 +30,16 @@ class _FormsScreenState extends State<FormsScreen> {
   void initState() {
     super.initState();
     _loadForms();
+    _loadDrafts();
+  }
+
+  /// Load incomplete (pending_sync, not yet submitted) local submissions as drafts
+  Future<void> _loadDrafts() async {
+    final drafts = await (_db.select(_db.localSubmissions)
+          ..where((s) => s.syncStatus.equals('pending_sync'))
+          ..orderBy([(s) => OrderingTerm.desc(s.createdAt)]))
+        .get();
+    if (mounted) setState(() => _drafts = drafts);
   }
 
   Future<void> _loadForms() async {
@@ -56,12 +69,91 @@ class _FormsScreenState extends State<FormsScreen> {
         _forms = forms;
         _loading = false;
       });
+      _loadDrafts(); // refresh drafts after forms load
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _loading = false;
         _error = ApiService.formatError(e);
       });
+    }
+  }
+
+  /// Resume a draft — find the form schema from cache and open FormCollectionScreen
+  Future<void> _resumeDraft(LocalSubmission draft) async {
+    // Try to find the form in the server list first
+    Map<String, dynamic>? form = _forms.cast<Map<String, dynamic>?>().firstWhere(
+      (f) => f!['id'].toString() == draft.formId,
+      orElse: () => null,
+    );
+
+    // Fall back to local cache
+    if (form == null) {
+      final cached = await (_db.select(_db.cachedForms)
+            ..where((f) => f.id.equals(draft.formId)))
+          .getSingleOrNull();
+      if (cached != null) {
+        form = {
+          'id': cached.id,
+          'title': cached.title,
+          'schema': jsonDecode(cached.schema),
+        };
+      }
+    }
+
+    if (form == null) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not load form schema. Try refreshing.')),
+        );
+      }
+      return;
+    }
+
+    // Parse existing partial answers
+    Map<String, dynamic> existingAnswers = {};
+    try {
+      existingAnswers = jsonDecode(draft.data) as Map<String, dynamic>;
+    } catch (_) {}
+
+    if (!mounted) return;
+
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => FormCollectionScreen(
+          form: form!,
+          initialAnswers: existingAnswers,
+          existingSubmissionId: draft.id,
+          resumeDraft: true, // start at first unanswered field
+        ),
+      ),
+    );
+
+    // Refresh drafts after returning
+    _loadDrafts();
+  }
+
+  /// Delete a draft after confirming
+  Future<void> _deleteDraft(LocalSubmission draft) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Delete Draft'),
+        content: Text('Delete the draft for "${draft.formTitle}"? This cannot be undone.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Delete', style: TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      await (_db.delete(_db.localSubmissions)..where((s) => s.id.equals(draft.id))).go();
+      await (_db.delete(_db.syncQueue)..where((q) => q.recordId.equals(draft.id))).go();
+      _loadDrafts();
     }
   }
 
@@ -134,33 +226,121 @@ class _FormsScreenState extends State<FormsScreen> {
     }
 
     return RefreshIndicator(
-      onRefresh: _loadForms,
-      child: ListView.builder(
+      onRefresh: () async {
+        await _loadForms();
+      },
+      child: ListView(
         padding: const EdgeInsets.all(16),
-        itemCount: _forms.length,
-        itemBuilder: (_, i) {
-          final f = _forms[i];
-          return Card(
-            margin: const EdgeInsets.only(bottom: 12),
-            child: ListTile(
-              leading: Container(
-                width: 12,
-                height: 12,
-                decoration: const BoxDecoration(
-                  color: Colors.amber,
-                  shape: BoxShape.circle,
+        children: [
+          // ── Drafts section ──────────────────────────────────────────────
+          if (_drafts.isNotEmpty) ...[
+            Row(
+              children: [
+                const Icon(Icons.edit_note, size: 18, color: Colors.orange),
+                const SizedBox(width: 6),
+                Text(
+                  'Continue Drafts (${_drafts.length})',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 15,
+                    color: Colors.orange,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            ..._drafts.map((draft) {
+              final answeredCount = () {
+                try {
+                  final data = jsonDecode(draft.data) as Map<String, dynamic>;
+                  return data.values.where((v) => v != null && v.toString().isNotEmpty).length;
+                } catch (_) {
+                  return 0;
+                }
+              }();
+              return Card(
+                margin: const EdgeInsets.only(bottom: 10),
+                color: Colors.orange[50],
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  side: const BorderSide(color: Colors.orange, width: 1),
+                ),
+                child: ListTile(
+                  leading: const Icon(Icons.pending_actions, color: Colors.orange),
+                  title: Text(
+                    draft.formTitle,
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  subtitle: Text(
+                    '$answeredCount field(s) filled · ${draft.createdAt.toLocal().toString().substring(0, 16)}',
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      TextButton(
+                        onPressed: () => _resumeDraft(draft),
+                        child: const Text('Continue'),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.delete_outline, color: Colors.red, size: 20),
+                        onPressed: () => _deleteDraft(draft),
+                        tooltip: 'Delete draft',
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }),
+            const Divider(height: 24),
+          ],
+
+          // ── New forms section ───────────────────────────────────────────
+          if (_forms.isNotEmpty) ...[
+            const Text(
+              'New Forms',
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+            ),
+            const SizedBox(height: 8),
+            ..._forms.map((f) => Card(
+              margin: const EdgeInsets.only(bottom: 12),
+              child: ListTile(
+                leading: Container(
+                  width: 12,
+                  height: 12,
+                  decoration: const BoxDecoration(
+                    color: Colors.amber,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                title: Text(
+                  f['title'] as String,
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+                subtitle: const Text('Pending collection'),
+                trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+                onTap: () => _startForm(f),
+              ),
+            )),
+          ] else if (_drafts.isEmpty) ...[
+            const Center(
+              child: Padding(
+                padding: EdgeInsets.all(24),
+                child: Column(
+                  children: [
+                    Text('No published forms assigned to you yet.'),
+                    SizedBox(height: 8),
+                    Text(
+                      'Ask your org admin to publish a form.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Colors.grey, fontSize: 13),
+                    ),
+                  ],
                 ),
               ),
-              title: Text(
-                f['title'] as String,
-                style: const TextStyle(fontWeight: FontWeight.bold),
-              ),
-              subtitle: const Text('Pending collection'),
-              trailing: const Icon(Icons.arrow_forward_ios, size: 16),
-              onTap: () => _startForm(f),
             ),
-          );
-        },
+          ],
+        ],
       ),
     );
   }
@@ -174,12 +354,15 @@ class FormCollectionScreen extends StatefulWidget {
   final Map<String, dynamic>? initialAnswers;
   /// Existing submission ID to overwrite (edit mode)
   final String? existingSubmissionId;
+  /// When true, start at the first unanswered field (resume draft mode)
+  final bool resumeDraft;
 
   const FormCollectionScreen({
     super.key,
     required this.form,
     this.initialAnswers,
     this.existingSubmissionId,
+    this.resumeDraft = false,
   });
 
   @override
@@ -189,6 +372,7 @@ class FormCollectionScreen extends StatefulWidget {
 class _FormCollectionScreenState extends State<FormCollectionScreen> {
   late final Map<String, dynamic> _answers;
   final Map<String, String> _errors = {};
+  final Map<String, TextEditingController> _controllers = {};
   int _currentFieldIndex = 0;
   bool _submitting = false;
   bool _capturingLocation = false;
@@ -197,9 +381,52 @@ class _FormCollectionScreenState extends State<FormCollectionScreen> {
   @override
   void initState() {
     super.initState();
-    // Pre-fill with existing answers if editing a rejected submission
     _answers = Map<String, dynamic>.from(widget.initialAnswers ?? {});
     _submissionId = widget.existingSubmissionId ?? const Uuid().v4();
+    // Pre-create controllers for all text-based fields so they hold the right value
+    final schema = widget.form['schema'] as Map<String, dynamic>? ?? {};
+    final fields = List<Map<String, dynamic>>.from(schema['fields'] ?? []);
+    for (final f in fields) {
+      final id = f['id'] as String? ?? '';
+      if (id.isEmpty) continue;
+      final type = f['type'] as String? ?? 'text';
+      if (['text', 'long_text', 'number', 'date'].contains(type)) {
+        _controllers[id] = TextEditingController(
+          text: _answers[id]?.toString() ?? '',
+        );
+      }
+    }
+
+    // If resuming a draft, jump to the first unanswered visible field
+    if (widget.resumeDraft && _answers.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final visible = _visibleFields;
+        for (int i = 0; i < visible.length; i++) {
+          final id = visible[i]['id'] as String? ?? '';
+          final val = _answers[id];
+          final isEmpty = val == null ||
+              (val is String && val.isEmpty) ||
+              (val is List && val.isEmpty) ||
+              (val is Map && val.isEmpty);
+          if (isEmpty) {
+            if (mounted) setState(() => _currentFieldIndex = i);
+            return;
+          }
+        }
+        // All fields answered — go to last so agent can review and submit
+        if (visible.isNotEmpty && mounted) {
+          setState(() => _currentFieldIndex = visible.length - 1);
+        }
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final c in _controllers.values) {
+      c.dispose();
+    }
+    super.dispose();
   }
 
   List<Map<String, dynamic>> get _fields {
@@ -317,11 +544,14 @@ class _FormCollectionScreenState extends State<FormCollectionScreen> {
 
     switch (type) {
       case 'number':
+        final numCtrl = _controllers.putIfAbsent(
+          id, () => TextEditingController(text: _answers[id]?.toString() ?? ''));
         return TextFormField(
+          controller: numCtrl,
           keyboardType: TextInputType.number,
-          initialValue: _answers[id]?.toString(),
           decoration: InputDecoration(
             labelText: label,
+            hintText: 'Enter $label',
             border: const OutlineInputBorder(),
             errorText: hasError ? _errors[id] : null,
           ),
@@ -331,12 +561,14 @@ class _FormCollectionScreenState extends State<FormCollectionScreen> {
           },
         );
       case 'date':
+        final dateCtrl = _controllers.putIfAbsent(
+          id, () => TextEditingController(text: _answers[id]?.toString() ?? ''));
         return TextFormField(
-          initialValue: _answers[id]?.toString(),
+          controller: dateCtrl,
           decoration: InputDecoration(
             labelText: label,
-            border: const OutlineInputBorder(),
             hintText: 'YYYY-MM-DD',
+            border: const OutlineInputBorder(),
             errorText: hasError ? _errors[id] : null,
           ),
           onChanged: (v) {
@@ -375,11 +607,14 @@ class _FormCollectionScreenState extends State<FormCollectionScreen> {
       case 'multi_select':
         return _buildMultiSelectField(id, label, field, hasError);
       default:
+        final textCtrl = _controllers.putIfAbsent(
+          id, () => TextEditingController(text: _answers[id]?.toString() ?? ''));
         return TextFormField(
+          controller: textCtrl,
           maxLines: type == 'long_text' ? 4 : 1,
-          initialValue: _answers[id]?.toString(),
           decoration: InputDecoration(
             labelText: label,
+            hintText: 'Enter $label',
             border: const OutlineInputBorder(),
             errorText: hasError ? _errors[id] : null,
           ),

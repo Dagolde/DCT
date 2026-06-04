@@ -11,8 +11,8 @@ from .models import DataExport, ImportJob
 class DataExportSerializer(serializers.ModelSerializer):
     class Meta:
         model = DataExport
-        fields = ["id", "form", "filters", "format", "status", "file_url", "row_count", "expires_at", "created_at"]
-        read_only_fields = ["id", "status", "file_url", "row_count", "expires_at", "created_at"]
+        fields = ["id", "form", "filters", "format", "status", "file_url", "row_count", "error_message", "expires_at", "created_at"]
+        read_only_fields = ["id", "status", "file_url", "row_count", "error_message", "expires_at", "created_at"]
 
 
 class DataExportViewSet(viewsets.ReadOnlyModelViewSet):

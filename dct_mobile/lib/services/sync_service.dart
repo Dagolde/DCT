@@ -71,10 +71,13 @@ class SyncService {
       ]
     });
 
+    // After a successful sync, reset verificationStatus to 'pending' so the
+    // UI shows the submission is awaiting review again (covers resubmissions).
     await (_db.update(_db.localSubmissions)..where((s) => s.id.equals(sub.id))).write(
       LocalSubmissionsCompanion(
         syncStatus: const Value('synced'),
         syncedAt: Value(DateTime.now()),
+        verificationStatus: const Value('pending'),
       ),
     );
   }

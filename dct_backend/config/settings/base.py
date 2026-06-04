@@ -27,6 +27,7 @@ ALLOWED_HOSTS = config("ALLOWED_HOSTS", default="localhost,127.0.0.1", cast=lamb
 # Application definition
 # ---------------------------------------------------------------------------
 DJANGO_APPS = [
+    "jazzmin",  # must be before django.contrib.admin
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
@@ -309,6 +310,95 @@ BILLING_DEV_ACTIVATE = config("BILLING_DEV_ACTIVATE", default=DEBUG, cast=bool)
 # ---------------------------------------------------------------------------
 ACCOUNT_LOCKOUT_MAX_ATTEMPTS = 5
 ACCOUNT_LOCKOUT_DURATION_SECONDS = 15 * 60  # 15 minutes
+
+# ---------------------------------------------------------------------------
+# Jazzmin — Django admin theme
+# ---------------------------------------------------------------------------
+JAZZMIN_SETTINGS = {
+    "site_title": "DCT Admin",
+    "site_header": "DCT",
+    "site_brand": "Data Collection Tool",
+    "site_logo": None,
+    "login_logo": None,
+    "login_logo_dark": None,
+    "site_logo_classes": "img-circle",
+    "site_icon": None,
+    "welcome_sign": "Welcome to DCT Admin",
+    "copyright": "Nodestech",
+    "search_model": ["accounts.User", "tenants.Organization"],
+    "user_avatar": None,
+    # Top menu links
+    "topmenu_links": [
+        {"name": "Dashboard", "url": "admin:index", "permissions": ["auth.view_user"]},
+        {"name": "DCT Web", "url": "https://dcts.nodestech.cloud", "new_window": True},
+    ],
+    # Side menu
+    "show_sidebar": True,
+    "navigation_expanded": True,
+    "hide_apps": [],
+    "hide_models": [],
+    "icons": {
+        "auth": "fas fa-users-cog",
+        "auth.user": "fas fa-user",
+        "auth.Group": "fas fa-users",
+        "accounts.User": "fas fa-user-circle",
+        "accounts.AdminRole": "fas fa-user-shield",
+        "tenants.Organization": "fas fa-building",
+        "billing.BillingPlan": "fas fa-credit-card",
+        "billing.Invoice": "fas fa-file-invoice-dollar",
+        "billing.OrganizationSubscription": "fas fa-calendar-check",
+        "forms.FormTemplate": "fas fa-wpforms",
+        "submissions.Submission": "fas fa-inbox",
+        "audit.AuditLog": "fas fa-clipboard-list",
+        "reports.Report": "fas fa-chart-bar",
+        "exports.DataExport": "fas fa-file-export",
+    },
+    "default_icon_parents": "fas fa-chevron-circle-right",
+    "default_icon_children": "fas fa-circle",
+    "related_modal_active": True,
+    "custom_css": None,
+    "custom_js": None,
+    "use_google_fonts_cdn": True,
+    "show_ui_builder": False,
+    "changeform_format": "horizontal_tabs",
+    "changeform_format_overrides": {
+        "auth.user": "collapsible",
+        "auth.group": "vertical_tabs",
+    },
+    "language_chooser": False,
+}
+
+JAZZMIN_UI_TWEAKS = {
+    "navbar_small_text": False,
+    "footer_small_text": False,
+    "body_small_text": False,
+    "brand_small_text": False,
+    "brand_colour": "navbar-primary",
+    "accent": "accent-primary",
+    "navbar": "navbar-dark",
+    "no_navbar_border": False,
+    "navbar_fixed": True,
+    "layout_boxed": False,
+    "footer_fixed": False,
+    "sidebar_fixed": True,
+    "sidebar": "sidebar-dark-primary",
+    "sidebar_nav_small_text": False,
+    "sidebar_disable_expand": False,
+    "sidebar_nav_child_indent": False,
+    "sidebar_nav_compact_style": False,
+    "sidebar_nav_legacy_style": False,
+    "sidebar_nav_flat_style": False,
+    "theme": "default",
+    "dark_mode_theme": None,
+    "button_classes": {
+        "primary": "btn-primary",
+        "secondary": "btn-secondary",
+        "info": "btn-info",
+        "warning": "btn-warning",
+        "danger": "btn-danger",
+        "success": "btn-success",
+    },
+}
 
 # ---------------------------------------------------------------------------
 # Logging

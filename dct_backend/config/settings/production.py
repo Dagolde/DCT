@@ -9,7 +9,18 @@ from .base import *  # noqa: F401, F403
 # Security
 # ---------------------------------------------------------------------------
 DEBUG = False
+
+# Allow Django admin CSRF from the production domain
+CSRF_TRUSTED_ORIGINS = [
+    "https://dcts.nodestech.cloud",
+    "https://148.230.123.30",
+]
+
 SECURE_SSL_REDIRECT = True
+# Trust the X-Forwarded-Proto header set by the nginx reverse proxy.
+# Without this, Django would see every proxied request as HTTP and
+# issue a 308 redirect even though nginx already handles SSL termination.
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 SECURE_HSTS_SECONDS = 31536000
 SECURE_HSTS_INCLUDE_SUBDOMAINS = True
 SECURE_HSTS_PRELOAD = True
@@ -33,6 +44,10 @@ EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
 # ---------------------------------------------------------------------------
 # Logging — write to file in production
 # ---------------------------------------------------------------------------
+import os as _os
+_log_dir = "/var/log/dct"
+_os.makedirs(_log_dir, exist_ok=True)
+
 LOGGING["handlers"]["file"] = {  # noqa: F405
     "class": "logging.handlers.RotatingFileHandler",
     "filename": "/var/log/dct/django.log",

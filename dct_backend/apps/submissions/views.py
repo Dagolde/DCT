@@ -147,8 +147,40 @@ class AgentSubmissionViewSet(viewsets.ModelViewSet):
         created, skipped = [], []
         for item in submissions_data:
             local_id = item.get("local_id", "")
-            if local_id and FormSubmission.objects.filter(agent=request.user, local_id=local_id).exists():
-                skipped.append(local_id)
+            # Check if this submission already exists
+            existing = None
+            if local_id:
+                existing = FormSubmission.objects.filter(
+                    agent=request.user, local_id=local_id
+                ).first()
+            if not existing and item.get("id"):
+                existing = FormSubmission.objects.filter(
+                    id=item["id"], agent=request.user
+                ).first()
+
+            if existing:
+                # If the existing submission was rejected, treat this as a resubmission:
+                # update the data and reset status to synced so admin can review again.
+                if existing.status == "rejected":
+                    existing.data = item.get("data", existing.data)
+                    existing.status = "synced"
+                    existing.synced_at = timezone.now()
+                    existing.save(update_fields=["data", "status", "synced_at"])
+                    created.append(str(existing.id))
+                    # Push WebSocket analytics update
+                    try:
+                        from channels.layers import get_channel_layer
+                        from asgiref.sync import async_to_sync
+                        channel_layer = get_channel_layer()
+                        async_to_sync(channel_layer.group_send)(
+                            f"analytics_{request.user.organization_id}",
+                            {"type": "analytics.update", "data": {"resubmitted": str(existing.id)}}
+                        )
+                    except Exception:
+                        pass
+                else:
+                    # Already synced/accepted — skip deduplication
+                    skipped.append(local_id or str(existing.id))
                 continue
             from apps.forms.models import FormTemplate
             try:

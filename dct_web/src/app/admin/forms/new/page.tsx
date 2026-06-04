@@ -190,6 +190,11 @@ export default function NewFormPage() {
   const save = async (publish = false) => {
     if (!title.trim()) { setError("Title is required."); return; }
     if (publish && fields.length === 0) { setError("Add at least one field before publishing."); return; }
+    const blankLabel = fields.find((f) => !f.label.trim());
+    if (blankLabel) {
+      setError(`Field ${blankLabel.order + 1} is missing a label. All fields must have a label.`);
+      return;
+    }
     setError("");
     try {
       const { data } = await api.post("/admin/forms/", { title, description, schema: { fields } });
